@@ -1,0 +1,95 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local gui = Instance.new("ScreenGui")
+gui.Name = "InstantSpeedGUI"
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local box = Instance.new("TextBox")
+box.Size = UDim2.fromOffset(180, 50)
+box.Position = UDim2.new(0.5, -90, 0.65, 0)
+box.Text = "50"
+box.PlaceholderText = "Speed 1-1000"
+box.ClearTextOnFocus = false
+box.TextScaled = true
+box.Parent = gui
+
+local button = Instance.new("TextButton")
+button.Size = UDim2.fromOffset(180, 55)
+button.Position = UDim2.new(0.5, -90, 0.75, 0)
+button.Text = "SPEED: OFF"
+button.TextScaled = true
+button.Parent = gui
+
+local enabled = false
+local speed = 50
+
+-- Live speed changes
+box:GetPropertyChangedSignal("Text"):Connect(function()
+	local value = tonumber(box.Text)
+
+	if value then
+		if value > 1000 then
+			value = 1000
+			box.Text = "1000"
+		end
+
+		speed = math.clamp(value, 1, 1000)
+
+		if enabled then
+			button.Text = "SPEED: ON (" .. speed .. ")"
+		end
+	end
+end)
+
+-- Toggle
+button.Activated:Connect(function()
+	enabled = not enabled
+
+	if enabled then
+		speed = math.clamp(tonumber(box.Text) or 50, 1, 1000)
+		box.Text = tostring(speed)
+		button.Text = "SPEED: ON (" .. speed .. ")"
+	else
+		button.Text = "SPEED: OFF"
+
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+
+		if root then
+			local v = root.AssemblyLinearVelocity
+			root.AssemblyLinearVelocity = Vector3.new(0, v.Y, 0)
+		end
+	end
+end)
+
+-- INSTANT SPEED / NO ACCELERATION
+RunService.PreSimulation:Connect(function()
+	if not enabled then return end
+
+	local character = player.Character
+	if not character then return end
+
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local root = character:FindFirstChild("HumanoidRootPart")
+
+	if not humanoid or not root then return end
+
+	local direction = humanoid.MoveDirection
+	local y = root.AssemblyLinearVelocity.Y
+
+	if direction.Magnitude > 0 then
+		direction = direction.Unit
+
+		root.AssemblyLinearVelocity = Vector3.new(
+			direction.X * speed,
+			y,
+			direction.Z * speed
+		)
+	else
+		-- No deceleration either: instant stop
+		root.AssemblyLinearVelocity = Vector3.new(0, y, 0)
+	end
+end)
